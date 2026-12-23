@@ -1,0 +1,2093 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IngatKuliah — Planner Jadwal UAS & Tugas</title>
+
+    <!-- PWA & Web Push -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#1B365D">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="IngatKuliah">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+    <!-- Google Fonts: Instrument Serif, Plus Jakarta Sans, IBM Plex Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['"Instrument Serif"', 'Georgia', 'serif'],
+                        sans: ['"Plus Jakarta Sans"', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        paper: '#F5F2EB',
+                        surface: '#FFFFFF',
+                        line: '#DCD6CA',
+                        'line-soft': '#EAE5DA',
+                        ink: '#191816',
+                        stone: '#6B665E',
+                        vermilion: {
+                            DEFAULT: '#C94A32',
+                            tint: '#FDF0ED',
+                            border: '#F0C7BF',
+                        },
+                        navy: {
+                            DEFAULT: '#1E457A',
+                            tint: '#EEF3FA',
+                            border: '#C6D6EC',
+                        },
+                        forest: {
+                            DEFAULT: '#21573B',
+                            tint: '#EDF5F0',
+                            border: '#C2DEC9',
+                        },
+                        ochre: {
+                            DEFAULT: '#B87A14',
+                            tint: '#FBF5E8',
+                            border: '#EAD6AC',
+                        }
+                    },
+                    boxShadow: {
+                        'tactile': '0 2px 0 #E5DFD3',
+                        'tactile-hover': '0 4px 0 #DCD5C7',
+                        'tactile-sm': '0 1px 0 #E5DFD3',
+                        'os-notif': '0 18px 40px -12px rgba(25, 24, 22, 0.28), 0 0 0 1px rgba(25, 24, 22, 0.08)',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Latar Kertas Planner dengan Dot-Grid Halus */
+        body {
+            background-color: #F5F2EB;
+            background-image: radial-gradient(rgba(25, 24, 22, 0.085) 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: #191816;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Animasi Kartu Taktil */
+        .index-card {
+            transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+        }
+        .index-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 0 #DCD5C7;
+        }
+
+        /* Animasi Push Notification OS */
+        @keyframes slideDownNotif {
+            0% { transform: translate(-50%, -130%); opacity: 0; }
+            100% { transform: translate(-50%, 0); opacity: 1; }
+        }
+        @keyframes slideUpNotif {
+            0% { transform: translate(-50%, 0); opacity: 1; }
+            100% { transform: translate(-50%, -130%); opacity: 0; }
+        }
+        .notif-enter { animation: slideDownNotif 0.36s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+        .notif-exit { animation: slideUpNotif 0.25s cubic-bezier(0.4, 0, 1, 1) forwards; }
+
+        /* Animasi Modal */
+        @keyframes modalIn {
+            from { opacity: 0; transform: translateY(10px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .modal-enter { animation: modalIn 0.2s ease-out forwards; }
+
+        /* Progress Ring Pomodoro (Braun-style precision) */
+        .ring-progress {
+            transition: stroke-dashoffset 0.5s linear;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+
+        /* Custom Checkbox Tinta */
+        .ink-checkbox {
+            appearance: none;
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border: 1.5px solid #B8B1A4;
+            border-radius: 4px;
+            background: #FFFFFF;
+            cursor: pointer;
+            display: inline-grid;
+            place-content: center;
+            flex-shrink: 0;
+            transition: all 0.14s ease;
+        }
+        .ink-checkbox:hover {
+            border-color: #191816;
+        }
+        .ink-checkbox:checked {
+            background-color: #191816;
+            border-color: #191816;
+        }
+        .ink-checkbox:checked::after {
+            content: "";
+            width: 8px;
+            height: 5px;
+            border-left: 1.8px solid #F5F2EB;
+            border-bottom: 1.8px solid #F5F2EB;
+            transform: rotate(-45deg) translate(0.5px, -0.5px);
+        }
+
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="min-h-screen font-sans antialiased pb-24 sm:pb-16 selection:bg-ochre-tint selection:text-ink">
+
+    <!-- ========================================================= -->
+    <!-- SIMULASI PUSH NOTIFICATION HP (REALISTIC OS PILL)         -->
+    <!-- ========================================================= -->
+    <div id="phoneNotifBanner" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] w-[93%] max-w-[410px] hidden">
+        <div class="bg-[#1C1B19]/95 backdrop-blur-xl text-[#F5F2EB] rounded-2xl shadow-os-notif border border-white/10 p-3.5">
+            <div class="flex items-start gap-3">
+                <!-- App Icon Minimal -->
+                <div class="w-10 h-10 rounded-xl bg-[#F5F2EB] text-[#191816] flex items-center justify-center shrink-0 font-serif text-xl font-normal border border-white/20">
+                    I
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-[11px] font-semibold tracking-wide uppercase text-[#E5DFD3]">IngatKuliah</span>
+                            <span class="text-[11px] text-white/40">·</span>
+                            <span class="text-[11px] font-mono text-white/60">baru saja</span>
+                        </div>
+                        <button onclick="dismissPhoneNotif()" class="text-white/50 hover:text-white p-0.5 transition-colors" aria-label="Tutup notifikasi">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                        </button>
+                    </div>
+                    <h4 id="notifTitle" class="text-[13px] font-semibold text-white mt-0.5 leading-snug">Pengingat Jadwal</h4>
+                    <p id="notifBody" class="text-xs text-white/75 mt-0.5 leading-relaxed"></p>
+                    <p id="notifProgressMeta" class="hidden font-mono text-[11px] text-[#EAD6AC] mt-1.5"></p>
+                </div>
+            </div>
+
+            <!-- Aksi Cepat Notifikasi -->
+            <div class="flex items-center gap-1.5 mt-3 pt-2.5 border-t border-white/10">
+                <button id="notifActionLink" class="hidden items-center justify-center gap-1 px-3 py-1.5 rounded-lg bg-[#F5F2EB] hover:bg-white text-[#191816] text-[11px] font-semibold transition-colors">
+                    <span id="notifActionLinkLabel">Buka Link</span>
+                    <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                </button>
+                <button id="notifActionSnooze" class="flex-1 py-1.5 px-2.5 rounded-lg bg-white/10 hover:bg-white/15 text-white/90 text-[11px] font-medium transition-colors">
+                    Tunda 1 Jam
+                </button>
+                <button id="notifActionDone" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#21573B] hover:bg-[#296B49] text-white text-[11px] font-semibold transition-colors">
+                    Tandai Selesai
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TOAST FEEDBACK (PENGGANTI ALERT)                          -->
+    <!-- ========================================================= -->
+    <div id="toastContainer" class="fixed bottom-20 sm:bottom-6 left-1/2 -translate-x-1/2 z-[95] w-[90%] max-w-sm pointer-events-none flex flex-col gap-2 items-center"></div>
+
+    <!-- ========================================================= -->
+    <!-- WORKSPACE UTAMA (MAX-WIDTH 940PX, 2 KOLOM DI DESKTOP)     -->
+    <!-- ========================================================= -->
+    <div class="max-w-[960px] mx-auto px-4 sm:px-6 pt-6 sm:pt-9">
+
+        <!-- HEADER EDITORIAL -->
+        <header class="pb-6 mb-6 border-b border-line">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                    <div class="flex items-center gap-2.5 mb-1.5">
+                        <span class="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-stone">Semester Ganjil · 2026</span>
+                        <span class="w-1 h-1 rounded-full bg-line"></span>
+                        <span id="headerDateMono" class="font-mono text-[11px] text-stone">Memuat tanggal...</span>
+                    </div>
+                    <div class="flex items-baseline gap-3 flex-wrap">
+                        <h1 class="font-serif text-4xl sm:text-[44px] leading-none tracking-tight text-ink">IngatKuliah</h1>
+                        <button onclick="openStreakModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-ochre-tint hover:bg-[#F5E8CC] border border-ochre-border text-ochre font-mono text-[11px] font-semibold tracking-wide transition-colors">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>
+                            <span id="headerStreakLabel">5 HARI BERUNTUN</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Aksi Header Minimalis -->
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button onclick="triggerTestNotification()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface hover:bg-[#FAF8F4] border border-line shadow-tactile-sm text-xs font-semibold text-ink transition-all active:translate-y-[1px]">
+                        <svg class="w-3.5 h-3.5 text-ink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+                        Tes Notif HP
+                    </button>
+                    <button onclick="openSettingsModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface hover:bg-[#FAF8F4] border border-line shadow-tactile-sm text-xs font-semibold text-ink transition-all active:translate-y-[1px]">
+                        <svg class="w-3.5 h-3.5 text-stone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="4" y1="21" y2="14"/><line x1="4" x2="4" y1="10" y2="3"/><line x1="12" x2="12" y1="21" y2="12"/><line x1="12" x2="12" y1="8" y2="3"/><line x1="20" x2="20" y1="21" y2="16"/><line x1="20" x2="20" y1="12" y2="3"/><line x1="2" x2="6" y1="14" y2="14"/><line x1="10" x2="14" y1="8" y2="8"/><line x1="18" x2="22" y1="16" y2="16"/></svg>
+                        Pengaturan Notif
+                        <span id="notifStatusDot" class="w-1.5 h-1.5 rounded-full bg-ochre"></span>
+                    </button>
+                    <button onclick="openTaskModal(null)" class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-ink hover:bg-[#2F2D29] text-paper text-xs font-semibold shadow-tactile-sm transition-all active:translate-y-[1px]">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                        Tambah Jadwal
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- STRIP RINGKASAN (GAYA TABEL INDEKS CETAK) -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 bg-surface border border-line rounded-xl shadow-tactile mb-6 divide-y sm:divide-y-0 divide-x divide-line-soft overflow-hidden">
+            <div class="p-3.5 sm:px-4">
+                <p class="font-mono text-[10px] uppercase tracking-wider text-stone">Total Aktif</p>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                    <span id="statActive" class="font-mono text-2xl font-semibold text-ink">0</span>
+                    <span class="text-[11px] text-stone">jadwal</span>
+                </div>
+            </div>
+            <div class="p-3.5 sm:px-4">
+                <p class="font-mono text-[10px] uppercase tracking-wider text-vermilion">Mendekati (≤ H-3)</p>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                    <span id="statUrgent" class="font-mono text-2xl font-semibold text-vermilion">0</span>
+                    <span class="text-[11px] text-stone">prioritas</span>
+                </div>
+            </div>
+            <div class="p-3.5 sm:px-4">
+                <p class="font-mono text-[10px] uppercase tracking-wider text-forest">Selesai</p>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                    <span id="statDone" class="font-mono text-2xl font-semibold text-forest">0</span>
+                    <span class="text-[11px] text-stone">tuntas</span>
+                </div>
+            </div>
+            <div onclick="openPomodoroModal(null)" class="p-3.5 sm:px-4 cursor-pointer hover:bg-[#FAF8F4] transition-colors">
+                <p class="font-mono text-[10px] uppercase tracking-wider text-navy">Sesi Fokus</p>
+                <div class="flex items-baseline gap-1.5 mt-1">
+                    <span id="statFocusToday" class="font-mono text-2xl font-semibold text-navy">0</span>
+                    <span class="text-[11px] text-stone">hari ini</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- LAYOUT 2 KOLOM: DAFTAR JADWAL (KIRI) + SIDEBAR RINGKAS (KANAN) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+            <!-- KOLOM UTAMA (8 KOLOM) -->
+            <div class="lg:col-span-8">
+                <!-- Filter Tabs & Pencarian Cepat -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div id="filterTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+                    <div class="relative w-full sm:w-52">
+                        <svg class="w-3.5 h-3.5 text-stone absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input type="text" id="searchInput" oninput="handleSearch(this.value)" placeholder="Cari matkul atau tugas..." class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-surface border border-line text-xs text-ink placeholder:text-stone/70 focus:outline-none focus:border-ink transition-colors">
+                    </div>
+                </div>
+
+                <!-- Daftar Kartu Jadwal -->
+                <main id="taskList" class="space-y-3.5"></main>
+
+                <!-- Empty State -->
+                <div id="emptyState" class="hidden bg-surface border border-dashed border-line rounded-xl py-12 px-6 text-center">
+                    <p class="font-serif text-2xl text-ink">Belum ada catatan di sini.</p>
+                    <p class="text-xs text-stone mt-1 max-w-xs mx-auto">Coba ubah filter pencarian atau tambahkan jadwal UAS dan deadline tugas baru.</p>
+                    <button onclick="openTaskModal(null)" class="mt-4 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-ink text-paper text-xs font-semibold">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+                        Tambah Jadwal
+                    </button>
+                </div>
+            </div>
+
+            <!-- SIDEBAR KANAN (4 KOLOM DI DESKTOP) -->
+            <aside class="lg:col-span-4 space-y-4">
+                <!-- Kalender Mini Bulan Ini -->
+                <div class="bg-surface border border-line rounded-xl shadow-tactile p-4">
+                    <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-line-soft">
+                        <h2 id="miniCalMonth" class="font-serif text-xl text-ink leading-none">Desember 2026</h2>
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Deadline</span>
+                    </div>
+                    <div class="grid grid-cols-7 gap-1 text-center font-mono text-[10px] text-stone mb-1.5">
+                        <span>S</span><span>S</span><span>R</span><span>K</span><span>J</span><span>S</span><span>M</span>
+                    </div>
+                    <div id="miniCalGrid" class="grid grid-cols-7 gap-1 text-center font-mono text-[11px]"></div>
+                    <div class="flex items-center gap-3 mt-3 pt-2.5 border-t border-line-soft text-[10px] text-stone font-mono">
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-navy"></span>UAS</span>
+                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-forest"></span>Tugas</span>
+                    </div>
+                </div>
+
+                <!-- Kartu Ringkasan Streak & Julukan -->
+                <div onclick="openStreakModal()" class="cursor-pointer bg-surface hover:border-ink/40 border border-line rounded-xl shadow-tactile p-4 transition-colors">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Rapor Konsistensi</span>
+                        <svg class="w-3.5 h-3.5 text-stone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                    </div>
+                    <div class="flex items-baseline justify-between">
+                        <p id="sidebarRankTitle" class="font-serif text-2xl text-ink">Anti Deadliner</p>
+                        <span id="sidebarStreakDays" class="font-mono text-xs font-semibold text-ochre">5 hari</span>
+                    </div>
+                    <!-- 7-day mini ink boxes -->
+                    <div id="sidebarWeekBoxes" class="grid grid-cols-7 gap-1.5 mt-3"></div>
+                    <p class="text-[11px] text-stone mt-2.5">Klik untuk melihat detail rapor & tingkat julukan.</p>
+                </div>
+
+                <!-- Kartu Pintasan Pomodoro -->
+                <div class="bg-surface border border-line rounded-xl shadow-tactile p-4">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Ruang Fokus</span>
+                        <span class="font-mono text-[11px] text-stone">25:00</span>
+                    </div>
+                    <p class="text-xs text-stone leading-relaxed mb-3">Mulai sesi fokus terukur untuk mencicil sub-tugas tanpa terdistraksi.</p>
+                    <button onclick="openPomodoroModal(null)" class="w-full py-2 px-3 rounded-lg bg-[#FAF8F4] hover:bg-paper border border-line text-xs font-semibold text-ink flex items-center justify-center gap-1.5 transition-colors">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/><path d="M5 3 2 6"/><path d="m22 6-3-3"/><path d="M10 2h4"/></svg>
+                        Buka Timer Pomodoro
+                    </button>
+                </div>
+            </aside>
+        </div>
+    </div>
+
+    <!-- TOMBOL TAMBAH MOBILE (FLOATING CLEAN) -->
+    <button onclick="openTaskModal(null)" class="sm:hidden fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-3 rounded-full bg-ink text-paper text-xs font-semibold shadow-os-notif active:scale-95 transition-transform">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
+        Tambah Jadwal
+    </button>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 1: TAMBAH / EDIT JADWAL                             -->
+    <!-- ========================================================= -->
+    <div id="taskModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/40 backdrop-blur-[2px] p-0 sm:p-4">
+        <div class="bg-surface w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-line shadow-2xl overflow-hidden max-h-[92vh] flex flex-col modal-enter">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-line-soft bg-[#FAF8F4]">
+                <div>
+                    <h2 id="taskModalTitle" class="font-serif text-2xl text-ink leading-none">Tambah Jadwal Baru</h2>
+                    <p class="text-[11px] text-stone mt-1">Catat deadline, tautan pengumpulan, dan rincian sub-tugas.</p>
+                </div>
+                <button onclick="closeTaskModal()" class="p-1.5 rounded-lg text-stone hover:text-ink hover:bg-paper transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="taskForm" class="p-5 space-y-4 overflow-y-auto">
+                <input type="hidden" id="editTaskId" value="">
+                <div id="formError" class="hidden p-2.5 rounded-lg bg-vermilion-tint border border-vermilion-border text-vermilion text-xs font-medium"></div>
+
+                <!-- Jenis -->
+                <div>
+                    <label class="block font-mono text-[10px] uppercase tracking-wider text-stone mb-1.5">Jenis Jadwal</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="cursor-pointer">
+                            <input type="radio" name="taskType" value="Tugas" class="peer sr-only" checked onchange="toggleUasDetailsField()">
+                            <div class="text-center py-2 rounded-lg border border-line text-xs font-semibold text-stone peer-checked:bg-forest-tint peer-checked:text-forest peer-checked:border-forest transition-all">Tugas / Proyek</div>
+                        </label>
+                        <label class="cursor-pointer">
+                            <input type="radio" name="taskType" value="UAS" class="peer sr-only" onchange="toggleUasDetailsField()">
+                            <div class="text-center py-2 rounded-lg border border-line text-xs font-semibold text-stone peer-checked:bg-navy-tint peer-checked:text-navy peer-checked:border-navy transition-all">UAS / Ujian</div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Mata Kuliah & Judul -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="inputCourse" class="block font-mono text-[10px] uppercase tracking-wider text-stone mb-1">Mata Kuliah</label>
+                        <input type="text" id="inputCourse" required placeholder="Contoh: Biostatistika" class="w-full px-3 py-2 rounded-lg border border-line text-xs text-ink focus:outline-none focus:border-ink">
+                    </div>
+                    <div>
+                        <label for="inputDeadline" class="block font-mono text-[10px] uppercase tracking-wider text-stone mb-1">Tanggal & Jam</label>
+                        <input type="datetime-local" id="inputDeadline" required class="w-full px-3 py-2 rounded-lg border border-line font-mono text-xs text-ink focus:outline-none focus:border-ink">
+                    </div>
+                </div>
+
+                <div>
+                    <label for="inputTitle" class="block font-mono text-[10px] uppercase tracking-wider text-stone mb-1">Judul Tugas / Materi Ujian</label>
+                    <input type="text" id="inputTitle" required placeholder="Contoh: Pengumpulan Laporan Akhir Bab 1–5" class="w-full px-3 py-2 rounded-lg border border-line text-xs text-ink focus:outline-none focus:border-ink">
+                </div>
+
+                <!-- Info Tambahan (Ruangan & Sifat Ujian / Catatan) -->
+                <div id="uasDetailsBox" class="hidden p-3.5 rounded-xl bg-navy-tint/60 border border-navy-border space-y-2.5">
+                    <p class="font-mono text-[10px] uppercase tracking-wider text-navy font-semibold">Detail Ujian (Opsional)</p>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="inputRoom" class="block text-[11px] font-medium text-ink mb-1">Ruangan</label>
+                            <input type="text" id="inputRoom" placeholder="R. 402 / Lab B" class="w-full px-2.5 py-1.5 rounded-lg border border-navy-border bg-surface text-xs focus:outline-none focus:border-navy">
+                        </div>
+                        <div>
+                            <label for="inputExamMode" class="block text-[11px] font-medium text-ink mb-1">Sifat Ujian</label>
+                            <select id="inputExamMode" class="w-full px-2.5 py-1.5 rounded-lg border border-navy-border bg-surface text-xs focus:outline-none focus:border-navy">
+                                <option value="">- Pilih -</option>
+                                <option value="Open Book">Open Book</option>
+                                <option value="Closed Book">Closed Book</option>
+                                <option value="Take Home">Take Home</option>
+                                <option value="Praktik Lab">Praktik Lab</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Link Cepat -->
+                <div class="p-3.5 rounded-xl bg-[#FAF8F4] border border-line-soft space-y-2">
+                    <span class="block font-mono text-[10px] uppercase tracking-wider text-stone">Tautan Cepat (Opsional)</span>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input type="text" id="inputLinkLabel" placeholder="Label: Folder Drive / LMS" class="w-full px-3 py-1.5 rounded-lg border border-line bg-surface text-xs focus:outline-none focus:border-ink">
+                        <input type="url" id="inputLinkUrl" placeholder="https://drive.google.com/..." class="w-full px-3 py-1.5 rounded-lg border border-line bg-surface text-xs focus:outline-none focus:border-ink">
+                    </div>
+                </div>
+
+                <!-- Sub-tugas Builder -->
+                <div class="p-3.5 rounded-xl bg-[#FAF8F4] border border-line-soft space-y-2">
+                    <span class="block font-mono text-[10px] uppercase tracking-wider text-stone">Daftar Sub-Tugas</span>
+                    <div id="formSubtasksList" class="space-y-1.5"></div>
+                    <div class="flex gap-2">
+                        <input type="text" id="newSubtaskInput" placeholder="Tambah langkah kerja..." class="flex-1 px-3 py-1.5 rounded-lg border border-line bg-surface text-xs focus:outline-none focus:border-ink" onkeydown="if(event.key==='Enter'){event.preventDefault();addFormSubtask();}">
+                        <button type="button" onclick="addFormSubtask()" class="px-3 py-1.5 rounded-lg bg-ink text-paper text-xs font-semibold hover:bg-[#2F2D29]">Tambah</button>
+                    </div>
+                </div>
+
+                <!-- Pengingat -->
+                <div>
+                    <label class="block font-mono text-[10px] uppercase tracking-wider text-stone mb-1.5">Waktu Pengingat</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-line cursor-pointer hover:bg-[#FAF8F4]">
+                            <input type="checkbox" name="reminders" value="H-3" checked class="ink-checkbox">
+                            <span class="font-mono text-xs text-ink">H-3</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-line cursor-pointer hover:bg-[#FAF8F4]">
+                            <input type="checkbox" name="reminders" value="H-1" checked class="ink-checkbox">
+                            <span class="font-mono text-xs text-ink">H-1</span>
+                        </label>
+                        <label class="flex items-center gap-2 px-3 py-2 rounded-lg border border-line cursor-pointer hover:bg-[#FAF8F4]">
+                            <input type="checkbox" name="reminders" value="Hari-H" checked class="ink-checkbox">
+                            <span class="font-mono text-xs text-ink">Hari-H</span>
+                        </label>
+                    </div>
+                    <p class="text-[10.5px] text-stone mt-1.5">Notif HP dikirim otomatis pada jam pengingat harian (WIB) yang diatur di Pengaturan Notif.</p>
+                </div>
+
+                <div class="pt-2 flex gap-2.5">
+                    <button type="button" onclick="closeTaskModal()" class="flex-1 py-2.5 rounded-lg border border-line bg-surface hover:bg-paper text-ink text-xs font-semibold transition-colors">Batal</button>
+                    <button type="submit" class="flex-[2] py-2.5 rounded-lg bg-ink hover:bg-[#2F2D29] text-paper text-xs font-semibold transition-colors">Simpan Jadwal</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 2: MODE FOKUS POMODORO (BRAUN / DIETER RAMS STYLE)  -->
+    <!-- ========================================================= -->
+    <div id="pomodoroModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/50 backdrop-blur-[2px] p-0 sm:p-4">
+        <div class="bg-surface w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-line shadow-2xl overflow-hidden max-h-[92vh] flex flex-col modal-enter">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-line-soft bg-[#FAF8F4]">
+                <div class="min-w-0 pr-3">
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Mode Fokus Pomodoro</span>
+                    <h2 id="pomoTaskSubtitle" class="font-serif text-xl text-ink truncate mt-0.5">Sesi Belajar Mandiri</h2>
+                </div>
+                <button onclick="closePomodoroModal()" class="p-1.5 rounded-lg text-stone hover:text-ink hover:bg-paper transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-5">
+                <!-- Mode Switcher -->
+                <div class="grid grid-cols-3 gap-1 p-1 rounded-lg bg-paper border border-line-soft">
+                    <button onclick="setPomodoroMode('focus')" id="pomoTabFocus" class="py-1.5 rounded-md font-mono text-[11px] font-semibold bg-surface text-ink shadow-tactile-sm">25m Fokus</button>
+                    <button onclick="setPomodoroMode('short')" id="pomoTabShort" class="py-1.5 rounded-md font-mono text-[11px] text-stone hover:text-ink">5m Rehat</button>
+                    <button onclick="setPomodoroMode('long')" id="pomoTabLong" class="py-1.5 rounded-md font-mono text-[11px] text-stone hover:text-ink">15m Panjang</button>
+                </div>
+
+                <!-- Minimalist Dial -->
+                <div class="flex flex-col items-center py-2">
+                    <div class="relative w-52 h-52 flex items-center justify-center">
+                        <svg class="w-full h-full" viewBox="0 0 200 200">
+                            <circle cx="100" cy="100" r="90" fill="none" stroke="#EAE5DA" stroke-width="4"></circle>
+                            <circle id="pomoRing" cx="100" cy="100" r="90" fill="none" stroke="#191816" stroke-width="4" stroke-linecap="butt" stroke-dasharray="565.48" stroke-dashoffset="0" class="ring-progress"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center">
+                            <span id="pomoTimeDisplay" class="font-mono text-4xl font-semibold tracking-tight text-ink tabular-nums">25:00</span>
+                            <span id="pomoStatusLabel" class="font-mono text-[10px] uppercase tracking-widest text-stone mt-1.5">Siap Mulai</span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2.5 mt-5">
+                        <button onclick="togglePomodoroTimer()" id="pomoStartBtn" class="inline-flex items-center gap-2 px-7 py-2.5 rounded-lg bg-ink hover:bg-[#2F2D29] text-paper text-xs font-semibold transition-colors">
+                            Mulai Sesi
+                        </button>
+                        <button onclick="resetPomodoroTimer()" class="p-2.5 rounded-lg border border-line bg-surface hover:bg-paper text-ink transition-colors" title="Reset Timer">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        </button>
+                    </div>
+
+                    <button onclick="setPomodoroMode('demo')" class="mt-3 font-mono text-[11px] text-stone hover:text-vermilion underline underline-offset-4 transition-colors">
+                        Demo 10 dtk (tes bunyi bel selesai)
+                    </button>
+                </div>
+
+                <!-- Live Checklist Tugas Aktif -->
+                <div id="pomoChecklistWrapper" class="hidden pt-4 border-t border-line-soft">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Checklist Tugas</span>
+                        <span id="pomoChecklistFraction" class="font-mono text-[11px] font-semibold text-forest">0/0</span>
+                    </div>
+                    <div id="pomoChecklistItems" class="space-y-1.5 max-h-40 overflow-y-auto pr-1"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 3: RAPOR AKTIVITAS & JULUKAN (STREAK)               -->
+    <!-- ========================================================= -->
+    <div id="streakModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/40 backdrop-blur-[2px] p-0 sm:p-4">
+        <div class="bg-surface w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl border border-line shadow-2xl overflow-hidden max-h-[92vh] flex flex-col modal-enter">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-line-soft bg-[#FAF8F4]">
+                <div>
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Rapor Aktivitas</span>
+                    <h2 class="font-serif text-2xl text-ink leading-none mt-0.5">Konsistensi & Julukan</h2>
+                </div>
+                <button onclick="closeStreakModal()" class="p-1.5 rounded-lg text-stone hover:text-ink hover:bg-paper transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5 overflow-y-auto">
+                <!-- Header Rapor -->
+                <div class="p-4 rounded-xl bg-ochre-tint border border-ochre-border flex items-center justify-between">
+                    <div>
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-ochre font-semibold">Julukan Saat Ini</span>
+                        <h3 id="modalRankTitle" class="font-serif text-3xl text-ink leading-tight mt-0.5">Anti Deadliner</h3>
+                    </div>
+                    <div class="text-right">
+                        <span id="modalStreakCount" class="font-mono text-3xl font-semibold text-ochre">5</span>
+                        <p class="font-mono text-[10px] uppercase text-stone">Hari Beruntun</p>
+                    </div>
+                </div>
+
+                <!-- 7-Day Ink Checklist Grid -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone">7 Hari Terakhir</span>
+                        <span class="font-mono text-[10px] text-forest">Catatan Aktif</span>
+                    </div>
+                    <div id="weekActivityGrid" class="grid grid-cols-7 gap-2 text-center"></div>
+                </div>
+
+                <!-- Statistik Angka -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="p-3 rounded-xl border border-line bg-[#FAF8F4]">
+                        <p class="font-mono text-[10px] uppercase text-stone">Selesai &lt; H-1</p>
+                        <p id="statEarlyDone" class="font-mono text-2xl font-semibold text-forest mt-1">4</p>
+                        <p class="text-[11px] text-stone">tugas tepat waktu</p>
+                    </div>
+                    <div class="p-3 rounded-xl border border-line bg-[#FAF8F4]">
+                        <p class="font-mono text-[10px] uppercase text-stone">Total Pomodoro</p>
+                        <p id="statTotalFocus" class="font-mono text-2xl font-semibold text-navy mt-1">6</p>
+                        <p class="text-[11px] text-stone">sesi fokus tuntas</p>
+                    </div>
+                </div>
+
+                <!-- Progres Tingkat Julukan -->
+                <div class="space-y-2 pt-2 border-t border-line-soft">
+                    <div class="flex items-center justify-between font-mono text-[11px]">
+                        <span class="text-ink font-semibold">Progres Tingkat</span>
+                        <span id="nextRankHint" class="text-stone">Tingkat tertinggi</span>
+                    </div>
+                    <div class="w-full h-1.5 rounded-full bg-paper overflow-hidden">
+                        <div id="rankProgressBar" class="h-full bg-ink transition-all duration-500" style="width: 100%"></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2 text-[11px]">
+                        <div class="p-2.5 rounded-lg border border-line-soft bg-surface">
+                            <p class="font-semibold text-ink">Baru Mulai</p>
+                            <p class="text-stone text-[10px]">Mulai mencatat jadwal</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-line-soft bg-surface">
+                            <p class="font-semibold text-ink">Pejuang SKS</p>
+                            <p class="text-stone text-[10px]">Sering mepet H-1</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-line-soft bg-surface">
+                            <p class="font-semibold text-ink">Si Paling Nyicil</p>
+                            <p class="text-stone text-[10px]">Rutin fokus & checklist</p>
+                        </div>
+                        <div class="p-2.5 rounded-lg border border-ochre-border bg-ochre-tint/60">
+                            <p class="font-semibold text-ink">Anti Deadliner</p>
+                            <p class="text-stone text-[10px]">≥ 4 tugas beres sblm H-1</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 4: PENGATURAN NOTIFIKASI & PERBANDINGAN SALURAN     -->
+    <!-- ========================================================= -->
+    <div id="settingsModal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-ink/40 backdrop-blur-[2px] p-0 sm:p-4">
+        <div class="bg-surface w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-line shadow-2xl overflow-hidden max-h-[92vh] flex flex-col modal-enter">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-line-soft bg-[#FAF8F4]">
+                <div>
+                    <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Preferensi Sistem</span>
+                    <h2 class="font-serif text-2xl text-ink leading-none mt-0.5">Pengaturan Notifikasi HP</h2>
+                </div>
+                <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-stone hover:text-ink hover:bg-paper transition-colors">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-5 overflow-y-auto">
+                <!-- Izin Web Push & Server (PWA) -->
+                <div class="p-4 rounded-xl bg-[#FAF8F4] border border-line space-y-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <div>
+                            <h3 class="text-xs font-bold text-ink">Notifikasi HP & Latar Belakang (PWA)</h3>
+                            <p class="text-[11px] text-stone mt-0.5 leading-relaxed">Aktifkan agar pengingat tetap masuk ke HP meskipun browser sedang ditutup.</p>
+                        </div>
+                        <button id="btnActivatePush" onclick="requestBrowserNotification()" class="shrink-0 px-3 py-1.5 rounded-lg bg-ink hover:bg-[#2F2D29] text-paper text-[11px] font-semibold transition-colors disabled:opacity-60">Aktifkan Notif HP</button>
+                    </div>
+
+                    <!-- Pilih Jam Pengingat Harian (WIB) -->
+                    <div class="pt-2.5 border-t border-line-soft flex items-center justify-between gap-3">
+                        <label for="remindHourSelect" class="font-mono text-[10px] uppercase text-stone">Jam Pengingat (WIB)</label>
+                        <select id="remindHourSelect" onchange="handleRemindHourChange(this.value)" class="px-2.5 py-1 rounded-md border border-line bg-surface font-mono text-[11px] text-ink focus:outline-none focus:border-ink">
+                            <option value="6">06:00 WIB</option>
+                            <option value="7" selected>07:00 WIB</option>
+                            <option value="8">08:00 WIB</option>
+                            <option value="9">09:00 WIB</option>
+                            <option value="12">12:00 WIB</option>
+                            <option value="17">17:00 WIB</option>
+                            <option value="19">19:00 WIB</option>
+                            <option value="20">20:00 WIB</option>
+                            <option value="21">21:00 WIB</option>
+                            <option value="22">22:00 WIB</option>
+                            <option value="23">23:00 WIB</option>
+                        </select>
+                    </div>
+
+                    <!-- Status Koneksi -->
+                    <div class="pt-2.5 border-t border-line-soft flex items-center justify-between gap-2">
+                        <span class="font-mono text-[10px] uppercase text-stone">Status Izin</span>
+                        <span id="browserPermBadge" class="font-mono text-[11px] font-medium text-ochre text-right">Belum Diizinkan</span>
+                    </div>
+
+                    <!-- Baris Sinkronisasi Jadwal ke Server (tampil saat terhubung) -->
+                    <div id="pushSyncRow" class="hidden pt-2.5 border-t border-line-soft flex items-center justify-between gap-2">
+                        <span id="pushSyncStatus" class="font-mono text-[10.5px] text-stone">0 jadwal tersinkron</span>
+                        <button type="button" id="btnManualSync" onclick="manualSyncAllTasks()" class="font-mono text-[10.5px] font-semibold text-navy hover:underline">Sinkronkan Ulang</button>
+                    </div>
+
+                    <!-- Feedback Inline -->
+                    <div id="pushFeedbackBox" class="hidden p-2.5 rounded-lg border text-[11px] leading-relaxed"></div>
+
+                    <!-- Tombol Install PWA (Android Chrome / Desktop jika tersedia) -->
+                    <button type="button" id="btnInstallPwa" onclick="promptInstallPwa()" class="hidden w-full py-2 px-3 rounded-lg border border-navy-border bg-navy-tint hover:bg-[#DFE9F7] text-navy text-[11px] font-semibold transition-colors">
+                        Pasang IngatKuliah ke Layar Utama
+                    </button>
+                </div>
+
+                <!-- Panduan Khusus Pengguna iPhone / iPad -->
+                <div id="iosGuideCard" class="p-4 rounded-xl bg-surface border border-line space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <svg class="w-4 h-4 text-navy shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/></svg>
+                            <h3 class="text-xs font-bold text-ink">Pengguna iPhone / iPad (Safari)</h3>
+                        </div>
+                        <span id="iosDetectedBadge" class="hidden font-mono text-[9.5px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-navy text-paper">Safari iOS</span>
+                    </div>
+                    <ol class="list-decimal list-inside space-y-1 text-[11px] text-stone leading-relaxed">
+                        <li>Buka link web ini langsung di <strong class="text-ink font-semibold">Safari</strong> (bukan dari browser di dalam WhatsApp atau Instagram).</li>
+                        <li>Ketuk tombol <strong class="text-ink font-semibold">Share</strong> (kotak panah ke atas), lalu pilih <strong class="text-ink font-semibold">Tambahkan ke Layar Utama</strong> (<span class="italic">Add to Home Screen</span>).</li>
+                        <li>Buka <strong class="text-ink font-semibold">IngatKuliah</strong> dari ikon baru di layar utama, lalu tekan <strong class="text-ink font-semibold">Aktifkan Notif HP</strong> di menu ini.</li>
+                    </ol>
+                    <p class="text-[10.5px] text-stone pt-1 border-t border-line-soft">Pengguna Android (Chrome/Edge) bisa langsung menekan <strong class="text-ink font-medium">Aktifkan Notif HP</strong> tanpa wajib memasang ke layar utama.</p>
+                </div>
+
+                <!-- Perbandingan Saluran -->
+                <div>
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone">Pratinjau Saluran</span>
+                        <div class="inline-flex p-0.5 rounded-lg bg-paper border border-line-soft">
+                            <button id="tabPreviewPush" onclick="switchPreviewTab('push')" class="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-surface text-ink shadow-tactile-sm">Push HP</button>
+                            <button id="tabPreviewChat" onclick="switchPreviewTab('chat')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-stone hover:text-ink">Bot Telegram / WA</button>
+                        </div>
+                    </div>
+
+                    <!-- Push HP Preview -->
+                    <div id="previewPushBox" class="p-4 rounded-xl bg-[#242320] text-paper">
+                        <div class="bg-[#191816] border border-white/10 rounded-xl p-3">
+                            <div class="flex items-start gap-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-paper text-ink flex items-center justify-center font-serif text-base shrink-0">I</div>
+                                <div class="flex-1 min-w-0">
+                                    <div class="flex items-center justify-between">
+                                        <span class="text-[10px] font-mono uppercase tracking-wider text-white/70">IngatKuliah</span>
+                                        <span class="text-[10px] font-mono text-white/40">baru saja</span>
+                                    </div>
+                                    <p id="previewPushTitle" class="text-xs font-semibold text-white mt-0.5"></p>
+                                    <p id="previewPushText" class="text-[11px] text-white/70 mt-0.5"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Bot WA / Telegram Preview -->
+                    <div id="previewChatBox" class="hidden p-4 rounded-xl bg-[#EAE5DA] border border-line">
+                        <div class="bg-surface rounded-xl rounded-tl-sm p-3 border border-line-soft text-xs text-ink leading-relaxed">
+                            <p class="font-mono text-[10px] text-forest font-semibold mb-1">IngatKuliah Bot</p>
+                            <p id="previewChatBody" class="text-[11.5px] whitespace-pre-line"></p>
+                            <div class="font-mono text-[10px] text-stone text-right mt-1.5">08:00 ✓✓</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Reset Demo -->
+                <div class="pt-3 border-t border-line-soft flex items-center justify-between">
+                    <span class="text-xs text-stone">Kembalikan data contoh awal?</span>
+                    <button onclick="resetDemoData()" class="px-3 py-1.5 rounded-lg border border-vermilion-border bg-vermilion-tint hover:bg-[#F9DFD9] text-vermilion text-xs font-semibold transition-colors">
+                        Reset Data
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- KONEKSI WEB PUSH & SUPABASE                               -->
+    <!-- ========================================================= -->
+    <script src="./push-client.js"></script>
+
+    <!-- ========================================================= -->
+    <!-- LOGIKA JAVASCRIPT                                         -->
+    <!-- ========================================================= -->
+    <script>
+        const STORAGE_TASKS = 'ingatkuliah_editorial_tasks_v3';
+        const STORAGE_STATS = 'ingatkuliah_editorial_stats_v3';
+
+        let tasks = [];
+        let stats = {
+            streakDays: 5,
+            earlyCompleted: 4,
+            lateCompleted: 1,
+            focusToday: 2,
+            totalFocus: 6,
+            weekActivity: [true, true, true, false, true, true, true]
+        };
+
+        let currentFilter = 'Semua';
+        let searchQuery = '';
+        let expandedTasks = new Set();
+        let formSubtasks = [];
+        let activeNotifTimer = null;
+        let deferredInstallPrompt = null;
+
+        let pomoState = {
+            taskId: null,
+            mode: 'focus',
+            totalSeconds: 25 * 60,
+            remainingSeconds: 25 * 60,
+            isRunning: false,
+            intervalId: null
+        };
+
+        // --- DATA CONTOH REALISTIS MAHASISWA INDONESIA ---
+        function createDefaultTasks() {
+            const now = new Date();
+            const addHours = (h) => new Date(now.getTime() + h * 60 * 60 * 1000).toISOString();
+            const addDaysAt = (d, hour, min = 0) => {
+                const dt = new Date(now.getTime() + d * 24 * 60 * 60 * 1000);
+                dt.setHours(hour, min, 0, 0);
+                return dt.toISOString();
+            };
+
+            return [
+                {
+                    id: 'campus-1',
+                    type: 'Tugas',
+                    course: 'Metodologi Penelitian',
+                    title: 'Pengumpulan Laporan Akhir Bab 1–5 & Lampiran',
+                    deadline: addHours(7),
+                    reminders: ['H-3', 'H-1', '3 Jam'],
+                    room: '',
+                    examMode: '',
+                    linkLabel: 'Folder Drive',
+                    linkUrl: 'https://drive.google.com',
+                    subtasks: [
+                        { id: 's1', text: 'Rapikan daftar pustaka format APA 7', done: true },
+                        { id: 's2', text: 'Revisi bagian pembahasan sesuai catatan dosen', done: true },
+                        { id: 's3', text: 'Gabungkan lampiran kuesioner ke PDF', done: false },
+                        { id: 's4', text: 'Unggah berkas final ke Folder Drive kelas', done: false }
+                    ],
+                    done: false
+                },
+                {
+                    id: 'campus-2',
+                    type: 'UAS',
+                    course: 'Biostatistika',
+                    title: 'UAS Analisis Data & Uji Hipotesis',
+                    deadline: addDaysAt(1, 9, 0),
+                    reminders: ['H-3', 'H-1', '3 Jam'],
+                    room: 'R. 402',
+                    examMode: 'Open Book',
+                    linkLabel: 'E-Semesta / LMS',
+                    linkUrl: 'https://classroom.google.com',
+                    subtasks: [
+                        { id: 's5', text: 'Rangkum rumus Uji-T, ANOVA, dan Chi-Square', done: true },
+                        { id: 's6', text: 'Latihan baca tabel output SPSS', done: true },
+                        { id: 's7', text: 'Cetak tabel distribusi & siapkan kalkulator', done: false }
+                    ],
+                    done: false
+                },
+                {
+                    id: 'campus-3',
+                    type: 'Tugas',
+                    course: 'Pengembangan Media Promosi',
+                    title: 'Presentasi & Deck Kampanye Kesehatan Remaja',
+                    deadline: addDaysAt(3, 13, 30),
+                    reminders: ['H-3', 'H-1'],
+                    room: '',
+                    examMode: '',
+                    linkLabel: 'Slide Canva',
+                    linkUrl: 'https://www.canva.com',
+                    subtasks: [
+                        { id: 's8', text: 'Finalisasi desain poster & mockup media sosial', done: true },
+                        { id: 's9', text: 'Bagi durasi bicara tiap anggota kelompok', done: false },
+                        { id: 's10', text: 'Ekspor slide ke PDF untuk cadangan', done: false }
+                    ],
+                    done: false
+                },
+                {
+                    id: 'campus-4',
+                    type: 'UAS',
+                    course: 'Surveilans & Epidemiologi',
+                    title: 'UAS Studi Kasus Kejadian Luar Biasa (KLB)',
+                    deadline: addDaysAt(6, 10, 0),
+                    reminders: ['H-3', 'H-1'],
+                    room: 'R. 205',
+                    examMode: 'Closed Book',
+                    linkLabel: 'Catatan Kuliah',
+                    linkUrl: 'https://drive.google.com',
+                    subtasks: [
+                        { id: 's11', text: 'Hafalkan rumus insidensi, prevalensi & CFR', done: false },
+                        { id: 's12', text: 'Review alur penyelidikan epidemiologi', done: false }
+                    ],
+                    done: false
+                }
+            ];
+        }
+
+        function loadData() {
+            try {
+                const savedTasks = localStorage.getItem(STORAGE_TASKS);
+                tasks = savedTasks ? JSON.parse(savedTasks) : createDefaultTasks();
+                const savedStats = localStorage.getItem(STORAGE_STATS);
+                if (savedStats) stats = { ...stats, ...JSON.parse(savedStats) };
+                if (!savedTasks) saveData();
+                if (tasks.length > 0) expandedTasks.add(tasks[0].id);
+            } catch (e) {
+                tasks = createDefaultTasks();
+            }
+        }
+
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_TASKS, JSON.stringify(tasks));
+                localStorage.setItem(STORAGE_STATS, JSON.stringify(stats));
+            } catch (e) {}
+        }
+
+        function resetDemoData() {
+            tasks = createDefaultTasks();
+            stats = {
+                streakDays: 5,
+                earlyCompleted: 4,
+                lateCompleted: 1,
+                focusToday: 2,
+                totalFocus: 6,
+                weekActivity: [true, true, true, false, true, true, true]
+            };
+            expandedTasks = new Set([tasks[0].id]);
+            saveData();
+            closeSettingsModal();
+            renderAll();
+            showToast('Data contoh berhasil dikembalikan.');
+        }
+
+        // --- HELPER TANGGAL & COUNTDOWN ---
+        function updateHeaderDate() {
+            const now = new Date();
+            const str = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long' });
+            document.getElementById('headerDateMono').textContent = str;
+        }
+
+        function getCountdownInfo(deadlineISO) {
+            const now = new Date();
+            const target = new Date(deadlineISO);
+            const diffMs = target - now;
+            const diffHours = diffMs / (1000 * 60 * 60);
+            const diffDays = Math.ceil(diffHours / 24);
+
+            if (diffMs <= 0) return { label: 'LEWAT', urgency: 'urgent', hoursLeft: diffHours };
+            if (diffHours < 1) {
+                return { label: `${Math.max(1, Math.round(diffMs / 60000))} MNT`, urgency: 'urgent', hoursLeft: diffHours };
+            }
+            if (diffHours <= 24) {
+                const isToday = target.getDate() === now.getDate();
+                return { label: isToday ? 'HARI INI' : 'BESOK', urgency: 'urgent', hoursLeft: diffHours };
+            }
+            if (diffDays <= 3) {
+                return { label: `H-${diffDays}`, urgency: 'warning', hoursLeft: diffHours };
+            }
+            return { label: `H-${diffDays}`, urgency: 'safe', hoursLeft: diffHours };
+        }
+
+        function formatDeadlineDate(iso) {
+            const d = new Date(iso);
+            const tgl = d.toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short' });
+            const jam = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }).replace('.', ':');
+            return `${tgl} · ${jam}`;
+        }
+
+        function getSubtaskProgress(task) {
+            const list = task.subtasks || [];
+            if (list.length === 0) return { done: 0, total: 0, pct: 0 };
+            const done = list.filter(s => s.done).length;
+            return { done, total: list.length, pct: Math.round((done / list.length) * 100) };
+        }
+
+        function computeRank() {
+            if (stats.earlyCompleted >= 4) return { title: 'Anti Deadliner', pct: 100, hint: 'Tingkat tertinggi' };
+            if (stats.totalFocus >= 4 || stats.earlyCompleted >= 2) return { title: 'Si Paling Nyicil', pct: 70, hint: `${4 - stats.earlyCompleted} tugas lagi ke Anti Deadliner` };
+            if (stats.lateCompleted > stats.earlyCompleted) return { title: 'Pejuang SKS', pct: 45, hint: 'Selesaikan lebih awal sebelum H-1' };
+            return { title: 'Baru Mulai', pct: 25, hint: 'Selesaikan tugas pertama untuk naik tingkat' };
+        }
+
+        // --- RENDER UI UTAMA ---
+        function renderAll() {
+            renderStatsAndSidebar();
+            renderFilters();
+            renderTasks();
+            renderMiniCalendar();
+            updatePreviewMockups();
+        }
+
+        function renderStatsAndSidebar() {
+            const rank = computeRank();
+            const active = tasks.filter(t => !t.done);
+            const done = tasks.filter(t => t.done);
+            const urgentCount = active.filter(t => getCountdownInfo(t.deadline).hoursLeft <= 72).length;
+
+            document.getElementById('headerStreakLabel').textContent = `${stats.streakDays} HARI BERUNTUN`;
+            document.getElementById('statActive').textContent = active.length;
+            document.getElementById('statUrgent').textContent = urgentCount;
+            document.getElementById('statDone').textContent = done.length;
+            document.getElementById('statFocusToday').textContent = stats.focusToday;
+
+            document.getElementById('sidebarRankTitle').textContent = rank.title;
+            document.getElementById('sidebarStreakDays').textContent = `${stats.streakDays} hari`;
+
+            const days = ['S', 'S', 'R', 'K', 'J', 'S', 'M'];
+            document.getElementById('sidebarWeekBoxes').innerHTML = days.map((d, i) => {
+                const on = stats.weekActivity[i];
+                return `
+                    <div class="flex flex-col items-center gap-1">
+                        <div class="w-full aspect-square rounded-md border flex items-center justify-center ${on ? 'bg-ink border-ink text-paper' : 'bg-paper border-line text-transparent'}">
+                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                        </div>
+                        <span class="font-mono text-[9px] text-stone">${d}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderMiniCalendar() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.getMonth();
+            const monthName = now.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
+            document.getElementById('miniCalMonth').textContent = monthName;
+
+            const firstDay = new Date(year, month, 1).getDay(); // 0=Sun
+            const startOffset = firstDay === 0 ? 6 : firstDay - 1; // Mon=0
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+            // Map tanggal deadline bulan ini
+            const deadlineMap = {};
+            tasks.filter(t => !t.done).forEach(t => {
+                const d = new Date(t.deadline);
+                if (d.getFullYear() === year && d.getMonth() === month) {
+                    const day = d.getDate();
+                    if (!deadlineMap[day]) deadlineMap[day] = new Set();
+                    deadlineMap[day].add(t.type);
+                }
+            });
+
+            let html = '';
+            for (let i = 0; i < startOffset; i++) html += `<div></div>`;
+            for (let day = 1; day <= daysInMonth; day++) {
+                const isToday = day === now.getDate();
+                const types = deadlineMap[day];
+                html += `
+                    <div class="py-1 rounded-md flex flex-col items-center justify-center ${isToday ? 'bg-ink text-paper font-semibold' : 'text-ink'}">
+                        <span>${day}</span>
+                        <div class="flex gap-0.5 h-1 mt-0.5">
+                            ${types && types.has('UAS') ? `<span class="w-1 h-1 rounded-full ${isToday ? 'bg-paper' : 'bg-navy'}"></span>` : ''}
+                            ${types && types.has('Tugas') ? `<span class="w-1 h-1 rounded-full ${isToday ? 'bg-paper' : 'bg-forest'}"></span>` : ''}
+                        </div>
+                    </div>
+                `;
+            }
+            document.getElementById('miniCalGrid').innerHTML = html;
+        }
+
+        function renderFilters() {
+            const active = tasks.filter(t => !t.done);
+            const counts = {
+                'Semua': active.length,
+                'UAS': active.filter(t => t.type === 'UAS').length,
+                'Tugas': active.filter(t => t.type === 'Tugas').length,
+                'Selesai': tasks.filter(t => t.done).length
+            };
+
+            document.getElementById('filterTabs').innerHTML = ['Semua', 'UAS', 'Tugas', 'Selesai'].map(tab => {
+                const isActive = currentFilter === tab;
+                return `
+                    <button onclick="setFilter('${tab}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors ${isActive ? 'bg-ink text-paper border-ink' : 'bg-surface text-stone border-line hover:text-ink'}">
+                        <span>${tab}</span>
+                        <span class="font-mono text-[10px] ${isActive ? 'text-paper/75' : 'text-stone/70'}">${counts[tab]}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function setFilter(f) { currentFilter = f; renderFilters(); renderTasks(); }
+        function handleSearch(val) { searchQuery = val.trim().toLowerCase(); renderTasks(); }
+
+        function renderTasks() {
+            const container = document.getElementById('taskList');
+            const emptyState = document.getElementById('emptyState');
+
+            let filtered = tasks.filter(t => {
+                if (currentFilter === 'Selesai') {
+                    if (!t.done) return false;
+                } else {
+                    if (t.done) return false;
+                    if (currentFilter === 'UAS' && t.type !== 'UAS') return false;
+                    if (currentFilter === 'Tugas' && t.type !== 'Tugas') return false;
+                }
+                if (searchQuery) {
+                    const hay = `${t.course} ${t.title} ${t.room || ''} ${t.examMode || ''}`.toLowerCase();
+                    if (!hay.includes(searchQuery)) return false;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+
+            if (filtered.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            container.innerHTML = filtered.map(task => {
+                const cd = getCountdownInfo(task.deadline);
+                const prog = getSubtaskProgress(task);
+                const isExpanded = expandedTasks.has(task.id);
+                const isUAS = task.type === 'UAS';
+
+                // Strip warna kiri taktil
+                const leftBar = task.done ? 'bg-line' : (cd.urgency === 'urgent' ? 'bg-vermilion' : (isUAS ? 'bg-navy' : 'bg-forest'));
+                const typeBadge = isUAS
+                    ? 'bg-navy-tint text-navy border-navy-border'
+                    : 'bg-forest-tint text-forest border-forest-border';
+                const cdBadge = task.done
+                    ? 'bg-paper text-stone border-line'
+                    : (cd.urgency === 'urgent'
+                        ? 'bg-vermilion-tint text-vermilion border-vermilion-border'
+                        : (cd.urgency === 'warning' ? 'bg-ochre-tint text-ochre border-ochre-border' : 'bg-paper text-ink border-line'));
+
+                return `
+                    <article class="index-card bg-surface border border-line rounded-xl shadow-tactile overflow-hidden flex ${task.done ? 'opacity-70' : ''}">
+                        <!-- Garis Indikator Sisi Kiri -->
+                        <div class="w-1 shrink-0 ${leftBar}"></div>
+
+                        <div class="flex-1 min-w-0 p-4 sm:p-5">
+                            <!-- Baris Atas: Badge Jenis, Mata Kuliah, Countdown -->
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="font-mono text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded border ${typeBadge}">${escapeHTML(task.type)}</span>
+                                    <span class="text-xs font-semibold text-stone">${escapeHTML(task.course)}</span>
+                                </div>
+                                <span class="font-mono text-[11px] font-semibold px-2 py-0.5 rounded border shrink-0 ${cdBadge}">
+                                    ${task.done ? 'SELESAI' : cd.label}
+                                </span>
+                            </div>
+
+                            <!-- Judul Tugas / Ujian -->
+                            <h3 class="text-[15px] sm:text-base font-bold text-ink leading-snug mt-2 ${task.done ? 'line-through text-stone' : ''}">${escapeHTML(task.title)}</h3>
+
+                            <!-- Metadata: Tanggal, Ruangan/Sifat Ujian, Link Cepat -->
+                            <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-stone">
+                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink">
+                                    <svg class="w-3.5 h-3.5 text-stone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/></svg>
+                                    ${formatDeadlineDate(task.deadline)}
+                                </span>
+
+                                ${task.room || task.examMode ? `
+                                    <span class="inline-flex items-center gap-1 font-mono text-[11px] text-navy bg-navy-tint px-2 py-0.5 rounded border border-navy-border/60">
+                                        ${escapeHTML([task.room, task.examMode].filter(Boolean).join(' · '))}
+                                    </span>
+                                ` : ''}
+
+                                ${task.linkUrl ? `
+                                    <button onclick="openQuickLink('${escapeHTML(task.linkUrl)}', '${escapeHTML(task.linkLabel || 'Tautan')}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-line bg-[#FAF8F4] hover:border-ink text-[11px] font-medium text-ink transition-colors">
+                                        <span>${escapeHTML(task.linkLabel || 'Buka Tautan')}</span>
+                                        <svg class="w-3 h-3 text-stone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+                                    </button>
+                                ` : ''}
+                            </div>
+
+                            <!-- Progress Bar & Sub-Tugas Collapsible -->
+                            <div class="mt-3.5 pt-3 border-t border-line-soft">
+                                <button onclick="toggleExpandSubtasks('${task.id}')" class="w-full text-left group">
+                                    <div class="flex items-center justify-between mb-1.5">
+                                        <span class="font-mono text-[11px] text-stone group-hover:text-ink transition-colors">
+                                            ${prog.total > 0 ? `Sub-tugas: <strong class="text-ink">${prog.done}/${prog.total}</strong> · ${prog.pct}%` : 'Tambah sub-tugas'}
+                                        </span>
+                                        <span class="font-mono text-[10px] uppercase tracking-wider text-stone group-hover:text-ink flex items-center gap-1">
+                                            ${isExpanded ? 'Tutup' : 'Rincian'}
+                                            <svg class="w-3 h-3 transition-transform ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                                        </span>
+                                    </div>
+                                    ${prog.total > 0 ? `
+                                        <div class="w-full h-1.5 rounded-full bg-paper overflow-hidden">
+                                            <div class="h-full transition-all duration-300 ${prog.pct === 100 ? 'bg-forest' : 'bg-ink'}" style="width: ${prog.pct}%"></div>
+                                        </div>
+                                    ` : ''}
+                                </button>
+
+                                ${isExpanded ? `
+                                    <div class="mt-3 space-y-1.5">
+                                        ${(task.subtasks || []).map(sub => `
+                                            <label class="flex items-start gap-2.5 py-1 px-1.5 rounded-md hover:bg-[#FAF8F4] cursor-pointer transition-colors">
+                                                <input type="checkbox" ${sub.done ? 'checked' : ''} onchange="toggleSubtask('${task.id}', '${sub.id}')" class="ink-checkbox mt-0.5">
+                                                <span class="text-xs flex-1 leading-snug ${sub.done ? 'line-through text-stone' : 'text-ink'}">${escapeHTML(sub.text)}</span>
+                                            </label>
+                                        `).join('')}
+
+                                        <!-- Inline Add Sub-task -->
+                                        <div class="flex items-center gap-1.5 pt-1.5">
+                                            <input type="text" id="inlineSub-${task.id}" placeholder="Tambah langkah baru..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] border border-line text-xs text-ink focus:outline-none focus:bg-surface focus:border-ink" onkeydown="if(event.key==='Enter'){event.preventDefault();addInlineSubtask('${task.id}');}">
+                                            <button onclick="addInlineSubtask('${task.id}')" class="px-2.5 py-1.5 rounded-lg border border-line bg-surface hover:bg-ink hover:text-paper text-[11px] font-semibold transition-colors">Tambah</button>
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+
+                            <!-- Baris Aksi Kartu -->
+                            <div class="mt-3.5 pt-3 border-t border-line-soft flex items-center justify-between gap-2 flex-wrap">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    ${!task.done ? `
+                                        <button onclick="openPomodoroModal('${task.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-line bg-[#FAF8F4] hover:border-ink text-[11px] font-semibold text-ink transition-colors">
+                                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2"/></svg>
+                                            Fokus
+                                        </button>
+                                        <button onclick="simulateTaskNotification('${task.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-line bg-surface hover:border-ink text-[11px] font-medium text-stone hover:text-ink transition-colors">
+                                            <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/></svg>
+                                            Simulasi Notif
+                                        </button>
+                                    ` : ''}
+                                    <button onclick="toggleTaskDone('${task.id}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${task.done ? 'border-line bg-paper text-ink' : 'border-forest-border bg-forest-tint hover:bg-[#DFEFE4] text-forest'}">
+                                        ${task.done ? 'Aktifkan Lagi' : 'Tandai Selesai'}
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-1">
+                                    <button onclick="openTaskModal('${task.id}')" class="p-1.5 rounded-md text-stone hover:text-ink hover:bg-paper transition-colors" title="Edit">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                                    </button>
+                                    <button onclick="deleteTask('${task.id}')" class="p-1.5 rounded-md text-stone hover:text-vermilion hover:bg-vermilion-tint transition-colors" title="Hapus">
+                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // --- INTERAKSI SUB-TUGAS & TAUTAN ---
+        function toggleExpandSubtasks(taskId) {
+            if (expandedTasks.has(taskId)) expandedTasks.delete(taskId);
+            else expandedTasks.add(taskId);
+            renderTasks();
+        }
+
+        function toggleSubtask(taskId, subId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            const sub = (task.subtasks || []).find(s => s.id === subId);
+            if (!sub) return;
+            sub.done = !sub.done;
+            saveData();
+            renderAll();
+            if (pomoState.taskId === taskId) renderPomodoroChecklist();
+        }
+
+        function addInlineSubtask(taskId) {
+            const input = document.getElementById(`inlineSub-${taskId}`);
+            if (!input) return;
+            const text = input.value.trim();
+            if (!text) return;
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (!task.subtasks) task.subtasks = [];
+            task.subtasks.push({ id: 'sub-' + Date.now(), text, done: false });
+            saveData();
+            renderAll();
+        }
+
+        function openQuickLink(url, label) {
+            try {
+                window.open(url, '_blank', 'noopener,noreferrer');
+                showToast(`Membuka ${label}...`);
+            } catch (e) {
+                showToast(`Tautan: ${url}`);
+            }
+        }
+
+        // --- AKSI CRUD & STREAK ---
+        function toggleTaskDone(id) {
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+            task.done = !task.done;
+
+            if (task.done) {
+                const hoursLeft = getCountdownInfo(task.deadline).hoursLeft;
+                if (hoursLeft >= 24) {
+                    stats.earlyCompleted += 1;
+                    stats.streakDays += 1;
+                    stats.weekActivity[6] = true;
+                    showToast(`"${task.title}" selesai sebelum H-1. Streak bertambah.`);
+                } else {
+                    stats.lateCompleted += 1;
+                    stats.weekActivity[6] = true;
+                    showToast(`"${task.title}" ditandai selesai.`);
+                }
+            } else {
+                showToast(`"${task.title}" dikembalikan ke daftar aktif.`);
+            }
+            saveData();
+            renderAll();
+            syncTaskUpdate(task, false);
+        }
+
+        function deleteTask(id) {
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+            const serverId = task.serverId;
+            tasks = tasks.filter(t => t.id !== id);
+            saveData();
+            renderAll();
+            showToast(`Jadwal "${task.title}" dihapus.`);
+            if (serverId) syncTaskDelete(serverId);
+        }
+
+        // --- MODAL TAMBAH / EDIT ---
+        function toggleUasDetailsField() {
+            const type = document.querySelector('input[name="taskType"]:checked').value;
+            document.getElementById('uasDetailsBox').classList.toggle('hidden', type !== 'UAS');
+        }
+
+        function renderFormSubtasks() {
+            const box = document.getElementById('formSubtasksList');
+            if (formSubtasks.length === 0) {
+                box.innerHTML = `<p class="text-[11px] text-stone italic">Belum ada sub-tugas.</p>`;
+                return;
+            }
+            box.innerHTML = formSubtasks.map((s, idx) => `
+                <div class="flex items-center justify-between gap-2 bg-surface px-2.5 py-1.5 rounded-lg border border-line-soft text-xs">
+                    <span class="text-ink truncate">${escapeHTML(s.text)}</span>
+                    <button type="button" onclick="removeFormSubtask(${idx})" class="text-stone hover:text-vermilion">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function addFormSubtask() {
+            const input = document.getElementById('newSubtaskInput');
+            const text = input.value.trim();
+            if (!text) return;
+            formSubtasks.push({ id: 'sub-' + Date.now() + Math.random(), text, done: false });
+            input.value = '';
+            renderFormSubtasks();
+        }
+
+        function removeFormSubtask(idx) {
+            formSubtasks.splice(idx, 1);
+            renderFormSubtasks();
+        }
+
+        function openTaskModal(taskId) {
+            const modal = document.getElementById('taskModal');
+            document.getElementById('formError').classList.add('hidden');
+            document.getElementById('taskForm').reset();
+
+            if (taskId) {
+                const t = tasks.find(x => x.id === taskId);
+                if (!t) return;
+                document.getElementById('taskModalTitle').textContent = 'Edit Jadwal';
+                document.getElementById('editTaskId').value = t.id;
+                document.querySelector(`input[name="taskType"][value="${t.type}"]`).checked = true;
+                document.getElementById('inputCourse').value = t.course;
+                document.getElementById('inputTitle').value = t.title;
+                const d = new Date(t.deadline);
+                document.getElementById('inputDeadline').value = new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                document.getElementById('inputRoom').value = t.room || '';
+                document.getElementById('inputExamMode').value = t.examMode || '';
+                document.getElementById('inputLinkLabel').value = t.linkLabel || '';
+                document.getElementById('inputLinkUrl').value = t.linkUrl || '';
+                const savedRem = Array.isArray(t.reminders) ? t.reminders : ['H-3', 'H-1', 'Hari-H'];
+                document.querySelectorAll('input[name="reminders"]').forEach(cb => {
+                    cb.checked = savedRem.includes(cb.value) || (cb.value === 'Hari-H' && (savedRem.includes('3 Jam') || savedRem.includes('H-0')));
+                });
+                formSubtasks = (t.subtasks || []).map(s => ({ ...s }));
+            } else {
+                document.getElementById('taskModalTitle').textContent = 'Tambah Jadwal Baru';
+                document.getElementById('editTaskId').value = '';
+                const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+                tomorrow.setHours(9, 0, 0, 0);
+                document.getElementById('inputDeadline').value = new Date(tomorrow - tomorrow.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+                formSubtasks = [];
+            }
+
+            toggleUasDetailsField();
+            renderFormSubtasks();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeTaskModal() {
+            document.getElementById('taskModal').classList.add('hidden');
+            document.getElementById('taskModal').classList.remove('flex');
+        }
+
+        document.getElementById('taskForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const editId = document.getElementById('editTaskId').value;
+            const type = document.querySelector('input[name="taskType"]:checked').value;
+            const course = document.getElementById('inputCourse').value.trim();
+            const title = document.getElementById('inputTitle').value.trim();
+            const deadlineVal = document.getElementById('inputDeadline').value;
+            const room = document.getElementById('inputRoom').value.trim();
+            const examMode = document.getElementById('inputExamMode').value;
+            const linkLabel = document.getElementById('inputLinkLabel').value.trim();
+            const linkUrl = document.getElementById('inputLinkUrl').value.trim();
+            const reminders = Array.from(document.querySelectorAll('input[name="reminders"]:checked')).map(cb => cb.value);
+
+            if (!course || !title || !deadlineVal) {
+                const err = document.getElementById('formError');
+                err.textContent = 'Mohon lengkapi Mata Kuliah, Judul, dan Tanggal Deadline.';
+                err.classList.remove('hidden');
+                return;
+            }
+
+            const payload = {
+                type, course, title,
+                deadline: new Date(deadlineVal).toISOString(),
+                reminders,
+                room: type === 'UAS' ? room : '',
+                examMode: type === 'UAS' ? examMode : '',
+                linkLabel, linkUrl,
+                subtasks: formSubtasks
+            };
+
+            let targetTask = null;
+            let dateChanged = false;
+            if (editId) {
+                const idx = tasks.findIndex(t => t.id === editId);
+                if (idx !== -1) {
+                    const prevDate = toWibDateString(tasks[idx].deadline);
+                    const nextDate = toWibDateString(payload.deadline);
+                    dateChanged = prevDate !== nextDate;
+                    tasks[idx] = { ...tasks[idx], ...payload };
+                    targetTask = tasks[idx];
+                }
+                showToast(`Jadwal "${title}" diperbarui.`);
+            } else {
+                const newId = 'task-' + Date.now();
+                targetTask = { id: newId, ...payload, done: false };
+                tasks.push(targetTask);
+                if (formSubtasks.length > 0) expandedTasks.add(newId);
+                showToast(`Jadwal "${title}" ditambahkan.`);
+            }
+
+            saveData();
+            closeTaskModal();
+            renderAll();
+
+            if (targetTask) {
+                if (targetTask.serverId) {
+                    syncTaskUpdate(targetTask, dateChanged);
+                } else {
+                    syncTaskCreate(targetTask);
+                }
+            }
+        });
+
+        // --- MODE FOKUS POMODORO ---
+        const RING_CIRC = 565.48;
+
+        function openPomodoroModal(taskId) {
+            pomoState.taskId = taskId;
+            const task = taskId ? tasks.find(t => t.id === taskId) : null;
+            document.getElementById('pomoTaskSubtitle').textContent = task ? `${task.course} — ${task.title}` : 'Sesi Belajar Mandiri';
+            renderPomodoroChecklist();
+            updatePomodoroUI();
+            document.getElementById('pomodoroModal').classList.remove('hidden');
+            document.getElementById('pomodoroModal').classList.add('flex');
+        }
+
+        function closePomodoroModal() {
+            document.getElementById('pomodoroModal').classList.add('hidden');
+            document.getElementById('pomodoroModal').classList.remove('flex');
+        }
+
+        function renderPomodoroChecklist() {
+            const wrapper = document.getElementById('pomoChecklistWrapper');
+            const task = pomoState.taskId ? tasks.find(t => t.id === pomoState.taskId) : null;
+            if (!task || !task.subtasks || task.subtasks.length === 0) {
+                wrapper.classList.add('hidden');
+                return;
+            }
+            wrapper.classList.remove('hidden');
+            const prog = getSubtaskProgress(task);
+            document.getElementById('pomoChecklistFraction').textContent = `${prog.done}/${prog.total} · ${prog.pct}%`;
+            document.getElementById('pomoChecklistItems').innerHTML = task.subtasks.map(sub => `
+                <label class="flex items-start gap-2.5 p-2 rounded-lg bg-[#FAF8F4] hover:bg-paper cursor-pointer">
+                    <input type="checkbox" ${sub.done ? 'checked' : ''} onchange="toggleSubtask('${task.id}', '${sub.id}')" class="ink-checkbox mt-0.5">
+                    <span class="text-xs ${sub.done ? 'line-through text-stone' : 'text-ink'}">${escapeHTML(sub.text)}</span>
+                </label>
+            `).join('');
+        }
+
+        function setPomodoroMode(mode) {
+            stopPomodoroInterval();
+            pomoState.mode = mode;
+            const durations = { focus: 25 * 60, short: 5 * 60, long: 15 * 60, demo: 10 };
+            pomoState.totalSeconds = durations[mode];
+            pomoState.remainingSeconds = durations[mode];
+
+            ['Focus', 'Short', 'Long'].forEach(k => {
+                const btn = document.getElementById('pomoTab' + k);
+                const active = (mode === k.toLowerCase()) || (mode === 'demo' && k === 'Focus');
+                btn.className = active
+                    ? 'py-1.5 rounded-md font-mono text-[11px] font-semibold bg-surface text-ink shadow-tactile-sm'
+                    : 'py-1.5 rounded-md font-mono text-[11px] text-stone hover:text-ink';
+            });
+            updatePomodoroUI();
+            if (mode === 'demo') togglePomodoroTimer();
+        }
+
+        function togglePomodoroTimer() {
+            if (pomoState.isRunning) {
+                stopPomodoroInterval();
+            } else {
+                pomoState.isRunning = true;
+                pomoState.intervalId = setInterval(() => {
+                    pomoState.remainingSeconds -= 1;
+                    updatePomodoroUI();
+                    if (pomoState.remainingSeconds <= 0) finishPomodoroSession();
+                }, 1000);
+            }
+            updatePomodoroUI();
+        }
+
+        function stopPomodoroInterval() {
+            pomoState.isRunning = false;
+            if (pomoState.intervalId) clearInterval(pomoState.intervalId);
+            pomoState.intervalId = null;
+        }
+
+        function resetPomodoroTimer() {
+            stopPomodoroInterval();
+            pomoState.remainingSeconds = pomoState.totalSeconds;
+            updatePomodoroUI();
+        }
+
+        function finishPomodoroSession() {
+            stopPomodoroInterval();
+            playGentleChime(true);
+            if (pomoState.mode === 'focus' || pomoState.mode === 'demo') {
+                stats.focusToday += 1;
+                stats.totalFocus += 1;
+                stats.weekActivity[6] = true;
+                saveData();
+                renderStatsAndSidebar();
+                showToast('Sesi fokus selesai. +1 sesi tercatat hari ini.');
+            } else {
+                showToast('Waktu istirahat selesai.');
+            }
+            pomoState.remainingSeconds = pomoState.totalSeconds;
+            updatePomodoroUI();
+        }
+
+        function updatePomodoroUI() {
+            const mins = String(Math.floor(pomoState.remainingSeconds / 60)).padStart(2, '0');
+            const secs = String(pomoState.remainingSeconds % 60).padStart(2, '0');
+            document.getElementById('pomoTimeDisplay').textContent = `${mins}:${secs}`;
+            const ratio = pomoState.remainingSeconds / pomoState.totalSeconds;
+            document.getElementById('pomoRing').style.strokeDashoffset = RING_CIRC * (1 - ratio);
+            document.getElementById('pomoStatusLabel').textContent = pomoState.isRunning
+                ? (pomoState.mode === 'short' || pomoState.mode === 'long' ? 'Sedang Istirahat' : 'Sedang Fokus')
+                : 'Siap Mulai';
+            document.getElementById('pomoStartBtn').textContent = pomoState.isRunning ? 'Jeda' : 'Mulai Sesi';
+        }
+
+        // --- MODAL STREAK ---
+        function openStreakModal() {
+            const rank = computeRank();
+            document.getElementById('modalStreakCount').textContent = stats.streakDays;
+            document.getElementById('modalRankTitle').textContent = rank.title;
+            document.getElementById('statEarlyDone').textContent = stats.earlyCompleted;
+            document.getElementById('statTotalFocus').textContent = stats.totalFocus;
+            document.getElementById('nextRankHint').textContent = rank.hint;
+            document.getElementById('rankProgressBar').style.width = `${rank.pct}%`;
+
+            const days = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+            document.getElementById('weekActivityGrid').innerHTML = days.map((d, i) => {
+                const on = stats.weekActivity[i];
+                return `
+                    <div class="flex flex-col items-center gap-1.5">
+                        <div class="w-9 h-9 rounded-lg border flex items-center justify-center ${on ? 'bg-ink border-ink text-paper' : 'bg-paper border-line text-stone/40'}">
+                            ${on ? `<svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>` : `<span class="font-mono text-xs">—</span>`}
+                        </div>
+                        <span class="font-mono text-[10px] ${on ? 'text-ink font-semibold' : 'text-stone'}">${d}</span>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('streakModal').classList.remove('hidden');
+            document.getElementById('streakModal').classList.add('flex');
+        }
+
+        function closeStreakModal() {
+            document.getElementById('streakModal').classList.add('hidden');
+            document.getElementById('streakModal').classList.remove('flex');
+        }
+
+        // --- SIMULASI NOTIFIKASI HP & AUDIO ---
+        function playGentleChime(isSuccess = false) {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const now = ctx.currentTime;
+                const notes = isSuccess ? [523.25, 659.25, 783.99] : [659.25, 880];
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.12);
+                    gain.gain.setValueAtTime(0.001, now + i * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.1, now + i * 0.12 + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.38);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + i * 0.12);
+                    osc.stop(now + i * 0.12 + 0.4);
+                });
+            } catch (e) {}
+        }
+
+        function triggerTestNotification() {
+            const active = tasks.filter(t => !t.done).sort((a, b) => new Date(a.deadline) - new Date(b.deadline));
+            if (active.length > 0) simulateTaskNotification(active[0].id);
+            else showToast('Tambahkan jadwal aktif terlebih dahulu.');
+        }
+
+        function simulateTaskNotification(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            const cd = getCountdownInfo(task.deadline);
+            const prog = getSubtaskProgress(task);
+
+            document.getElementById('notifTitle').textContent = `${task.type} · ${task.course}`;
+            document.getElementById('notifBody').textContent = `${task.title} (${cd.label} — ${formatDeadlineDate(task.deadline)})`;
+
+            const meta = document.getElementById('notifProgressMeta');
+            if (prog.total > 0) {
+                meta.classList.remove('hidden');
+                meta.textContent = `Progres sub-tugas: ${prog.done}/${prog.total} (${prog.pct}%)`;
+            } else {
+                meta.classList.add('hidden');
+            }
+
+            const linkBtn = document.getElementById('notifActionLink');
+            if (task.linkUrl) {
+                linkBtn.classList.remove('hidden');
+                linkBtn.classList.add('inline-flex');
+                document.getElementById('notifActionLinkLabel').textContent = task.linkLabel || 'Buka Link';
+                linkBtn.onclick = () => {
+                    openQuickLink(task.linkUrl, task.linkLabel || 'Tautan');
+                    dismissPhoneNotif();
+                };
+            } else {
+                linkBtn.classList.add('hidden');
+                linkBtn.classList.remove('inline-flex');
+            }
+
+            document.getElementById('notifActionDone').onclick = () => {
+                toggleTaskDone(task.id);
+                dismissPhoneNotif();
+            };
+            document.getElementById('notifActionSnooze').onclick = () => {
+                showToast('Pengingat ditunda 1 jam.');
+                dismissPhoneNotif();
+            };
+
+            const banner = document.getElementById('phoneNotifBanner');
+            if (activeNotifTimer) clearTimeout(activeNotifTimer);
+            banner.classList.remove('hidden', 'notif-exit');
+            void banner.offsetWidth;
+            banner.classList.add('notif-enter');
+            playGentleChime(false);
+
+            activeNotifTimer = setTimeout(dismissPhoneNotif, 8000);
+
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try { new Notification(`${task.type} · ${task.course}`, { body: `${task.title} (${cd.label})` }); } catch (e) {}
+            }
+        }
+
+        function dismissPhoneNotif() {
+            const banner = document.getElementById('phoneNotifBanner');
+            if (banner.classList.contains('hidden')) return;
+            if (activeNotifTimer) clearTimeout(activeNotifTimer);
+            banner.classList.remove('notif-enter');
+            banner.classList.add('notif-exit');
+            setTimeout(() => { banner.classList.add('hidden'); banner.classList.remove('notif-exit'); }, 250);
+        }
+
+        // --- HELPER SINKRONISASI WEB PUSH & SUPABASE ---
+        function getPushClient() {
+            return window.IngatKuliahPush || null;
+        }
+
+        function toWibDateString(isoStr) {
+            return new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'Asia/Jakarta',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit'
+            }).format(new Date(isoStr));
+        }
+
+        function mapRemindersToDays(reminders) {
+            if (!Array.isArray(reminders)) return [3, 1, 0];
+            const days = new Set();
+            reminders.forEach(r => {
+                if (r === 'H-3') days.add(3);
+                else if (r === 'H-1') days.add(1);
+                else if (r === 'Hari-H' || r === 'H-0' || r === '3 Jam') days.add(0);
+            });
+            return Array.from(days).sort((a, b) => b - a);
+        }
+
+        function toServerTaskPayload(task) {
+            return {
+                title: task.title,
+                course: task.course || null,
+                dueDate: toWibDateString(task.deadline),
+                quickUrl: task.linkUrl || null,
+                remindDays: mapRemindersToDays(task.reminders),
+                isDone: Boolean(task.done)
+            };
+        }
+
+        function canSyncWithServer() {
+            const pc = getPushClient();
+            return Boolean(pc && pc.isSupabaseConfigured && pc.isSupabaseConfigured() && pc.getSubscriptionId && pc.getSubscriptionId());
+        }
+
+        async function syncTaskCreate(task) {
+            if (!canSyncWithServer()) return false;
+            try {
+                const res = await getPushClient().saveTaskToServer(toServerTaskPayload(task));
+                const saved = Array.isArray(res) ? res[0] : res;
+                if (saved && saved.id) {
+                    const target = tasks.find(t => t.id === task.id);
+                    if (target) {
+                        target.serverId = saved.id;
+                        saveData();
+                        updatePushSyncUI();
+                    }
+                    return true;
+                }
+            } catch (err) {
+                console.warn('Gagal menyinkronkan tugas baru:', err);
+                if (err && err.code === 'SUBSCRIPTION_NOT_FOUND') {
+                    updateBrowserPermUI();
+                    setPushFeedback('Langganan HP di server perlu diperbarui. Tekan "Aktifkan Notif HP" lagi.', 'warn');
+                }
+            }
+            return false;
+        }
+
+        async function syncTaskUpdate(task, resetLastNotified = false) {
+            if (!canSyncWithServer() || !task.serverId || !getPushClient().updateTaskOnServer) return false;
+            try {
+                const patch = {
+                    title: task.title,
+                    course: task.course || null,
+                    due_date: toWibDateString(task.deadline),
+                    quick_url: task.linkUrl || null,
+                    remind_days: mapRemindersToDays(task.reminders),
+                    is_done: Boolean(task.done)
+                };
+                if (resetLastNotified) patch.last_notified_date = null;
+                await getPushClient().updateTaskOnServer(task.serverId, patch);
+                updatePushSyncUI();
+                return true;
+            } catch (err) {
+                console.warn('Gagal memperbarui tugas di server:', err);
+            }
+            return false;
+        }
+
+        async function syncTaskDelete(serverId) {
+            if (!canSyncWithServer() || !serverId || !getPushClient().deleteTaskOnServer) return false;
+            try {
+                await getPushClient().deleteTaskOnServer(serverId);
+                updatePushSyncUI();
+                return true;
+            } catch (err) {
+                console.warn('Gagal menghapus tugas di server:', err);
+            }
+            return false;
+        }
+
+        async function syncUnsyncedActiveTasks() {
+            if (!canSyncWithServer()) return { synced: 0, total: 0 };
+            const active = tasks.filter(t => !t.done);
+            let newlySynced = 0;
+            for (const task of active) {
+                if (!task.serverId) {
+                    const ok = await syncTaskCreate(task);
+                    if (ok) newlySynced++;
+                }
+            }
+            updatePushSyncUI();
+            return { synced: newlySynced, total: active.length };
+        }
+
+        async function manualSyncAllTasks() {
+            const btn = document.getElementById('btnManualSync');
+            if (!canSyncWithServer()) {
+                setPushFeedback('Aktifkan notifikasi HP terlebih dahulu agar perangkat terhubung ke server.', 'warn');
+                return;
+            }
+            btn.disabled = true;
+            btn.textContent = 'Menyinkronkan...';
+            try {
+                const result = await syncUnsyncedActiveTasks();
+                const syncedNow = tasks.filter(t => !t.done && t.serverId).length;
+                if (result.synced > 0) {
+                    showToast(`${result.synced} jadwal baru tersinkron ke server.`);
+                    setPushFeedback(`${syncedNow}/${result.total} jadwal aktif sudah tersimpan di server pengingat.`, 'ok');
+                } else {
+                    showToast('Semua jadwal aktif sudah tersinkron.');
+                    setPushFeedback(`${syncedNow}/${result.total} jadwal aktif sudah tersinkron.`, 'ok');
+                }
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Sinkronkan Ulang';
+            }
+        }
+
+        function setPushFeedback(msg, tone = 'info') {
+            const box = document.getElementById('pushFeedbackBox');
+            if (!box) return;
+            if (!msg) {
+                box.classList.add('hidden');
+                box.textContent = '';
+                return;
+            }
+            box.classList.remove('hidden');
+            if (tone === 'ok') {
+                box.className = 'p-2.5 rounded-lg border text-[11px] leading-relaxed bg-forest-tint border-forest-border text-forest';
+            } else if (tone === 'warn') {
+                box.className = 'p-2.5 rounded-lg border text-[11px] leading-relaxed bg-ochre-tint border-ochre-border text-ochre';
+            } else if (tone === 'error') {
+                box.className = 'p-2.5 rounded-lg border text-[11px] leading-relaxed bg-vermilion-tint border-vermilion-border text-vermilion';
+            } else {
+                box.className = 'p-2.5 rounded-lg border text-[11px] leading-relaxed bg-navy-tint border-navy-border text-navy';
+            }
+            box.textContent = msg;
+        }
+
+        function updatePushSyncUI() {
+            const row = document.getElementById('pushSyncRow');
+            const status = document.getElementById('pushSyncStatus');
+            if (!row || !status) return;
+            if (!canSyncWithServer()) {
+                row.classList.add('hidden');
+                return;
+            }
+            const active = tasks.filter(t => !t.done);
+            const synced = active.filter(t => Boolean(t.serverId)).length;
+            status.textContent = `${synced}/${active.length} jadwal aktif tersinkron`;
+            row.classList.remove('hidden');
+        }
+
+        function updateIosGuideUI() {
+            const pc = getPushClient();
+            const isIos = pc && pc.isIosDevice ? pc.isIosDevice() : /iphone|ipad|ipod/i.test(navigator.userAgent);
+            const isStandalone = pc && pc.isStandaloneMode ? pc.isStandaloneMode() : (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+            const card = document.getElementById('iosGuideCard');
+            const badge = document.getElementById('iosDetectedBadge');
+            if (!card || !badge) return;
+
+            if (isIos && !isStandalone) {
+                card.className = 'p-4 rounded-xl bg-navy-tint/70 border border-navy-border space-y-2.5';
+                badge.classList.remove('hidden');
+            } else {
+                card.className = 'p-4 rounded-xl bg-surface border border-line space-y-2.5';
+                badge.classList.add('hidden');
+            }
+        }
+
+        async function handleRemindHourChange(val) {
+            const hour = Number(val);
+            try { localStorage.setItem('ingat_kuliah_remind_hour', String(hour)); } catch (e) {}
+            const pc = getPushClient();
+            if (canSyncWithServer() && pc.updateRemindHourOnServer) {
+                try {
+                    await pc.updateRemindHourOnServer(hour);
+                    const hh = String(hour).padStart(2, '0');
+                    showToast(`Jam pengingat diperbarui ke ${hh}:00 WIB.`);
+                    setPushFeedback(`Pengingat harian sekarang disetel ke pukul ${hh}:00 WIB.`, 'ok');
+                } catch (err) {
+                    setPushFeedback('Gagal memperbarui jam pengingat di server. Coba lagi.', 'error');
+                }
+            } else {
+                const hh = String(hour).padStart(2, '0');
+                showToast(`Jam pengingat disimpan (${hh}:00 WIB).`);
+            }
+        }
+
+        function promptInstallPwa() {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            deferredInstallPrompt.userChoice.then(() => {
+                deferredInstallPrompt = null;
+                const btn = document.getElementById('btnInstallPwa');
+                if (btn) btn.classList.add('hidden');
+            });
+        }
+
+        // --- MODAL PENGATURAN NOTIF ---
+        function openSettingsModal() {
+            const pc = getPushClient();
+            const hourSel = document.getElementById('remindHourSelect');
+            if (hourSel) {
+                const savedHour = pc && pc.getSavedRemindHour ? pc.getSavedRemindHour() : Number(localStorage.getItem('ingat_kuliah_remind_hour') || 7);
+                if ([...hourSel.options].some(o => Number(o.value) === savedHour)) {
+                    hourSel.value = String(savedHour);
+                }
+            }
+            updateBrowserPermUI();
+            updateIosGuideUI();
+            updatePushSyncUI();
+            updatePreviewMockups();
+            document.getElementById('settingsModal').classList.remove('hidden');
+            document.getElementById('settingsModal').classList.add('flex');
+        }
+        function closeSettingsModal() {
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('settingsModal').classList.remove('flex');
+        }
+
+        function updateBrowserPermUI() {
+            const badge = document.getElementById('browserPermBadge');
+            const dot = document.getElementById('notifStatusDot');
+            const btn = document.getElementById('btnActivatePush');
+            const pc = getPushClient();
+            const isIos = pc && pc.isIosDevice ? pc.isIosDevice() : /iphone|ipad|ipod/i.test(navigator.userAgent);
+            const isStandalone = pc && pc.isStandaloneMode ? pc.isStandaloneMode() : (window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches);
+
+            if (isIos && !isStandalone) {
+                badge.textContent = 'Perlu Layar Utama (iOS)';
+                badge.className = 'font-mono text-[11px] font-semibold text-navy text-right';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-ochre';
+                if (btn) btn.textContent = 'Aktifkan Notif HP';
+                return;
+            }
+            if (!('Notification' in window)) {
+                badge.textContent = 'Tidak Didukung';
+                badge.className = 'font-mono text-[11px] font-medium text-stone text-right';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-stone';
+                return;
+            }
+            if (Notification.permission === 'denied') {
+                badge.textContent = 'Diblokir Browser';
+                badge.className = 'font-mono text-[11px] font-semibold text-vermilion text-right';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-vermilion';
+                if (btn) btn.textContent = 'Aktifkan Notif HP';
+                return;
+            }
+            if (Notification.permission === 'granted') {
+                if (canSyncWithServer()) {
+                    badge.textContent = 'Aktif (Server Terhubung)';
+                    badge.className = 'font-mono text-[11px] font-semibold text-forest text-right';
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-forest';
+                    if (btn) btn.textContent = 'Perbarui Koneksi';
+                } else {
+                    badge.textContent = 'Browser Aktif (Lokal)';
+                    badge.className = 'font-mono text-[11px] font-semibold text-ochre text-right';
+                    dot.className = 'w-1.5 h-1.5 rounded-full bg-ochre';
+                    if (btn) btn.textContent = 'Hubungkan Server';
+                }
+            } else {
+                badge.textContent = 'Belum Diizinkan';
+                badge.className = 'font-mono text-[11px] font-medium text-ochre text-right';
+                dot.className = 'w-1.5 h-1.5 rounded-full bg-ochre';
+                if (btn) btn.textContent = 'Aktifkan Notif HP';
+            }
+        }
+
+        async function requestBrowserNotification() {
+            const btn = document.getElementById('btnActivatePush');
+            const hourSel = document.getElementById('remindHourSelect');
+            const selectedHour = hourSel ? Number(hourSel.value) : 7;
+            const pc = getPushClient();
+
+            setPushFeedback('', 'info');
+            if (btn) {
+                btn.disabled = true;
+                btn.textContent = 'Menghubungkan...';
+            }
+
+            try {
+                if (pc && pc.subscribeUserToPush) {
+                    if (!pc.isSupabaseConfigured || !pc.isSupabaseConfigured()) {
+                        if (!('Notification' in window)) {
+                            throw new Error('Browser ini belum mendukung notifikasi.');
+                        }
+                        const p = await Notification.requestPermission();
+                        updateBrowserPermUI();
+                        if (p === 'granted') {
+                            showToast('Izin notifikasi browser aktif (mode lokal).');
+                            setPushFeedback('Izin notifikasi browser sudah aktif. Supaya notif tetap masuk saat browser ditutup, isi SUPABASE_URL dan SUPABASE_ANON_KEY di file push-client.js.', 'warn');
+                            triggerTestNotification();
+                        } else {
+                            setPushFeedback('Izin notifikasi belum diberikan. Coba klik lagi dan pilih Izinkan.', 'warn');
+                        }
+                        return;
+                    }
+
+                    await pc.subscribeUserToPush(selectedHour);
+                    const syncRes = await syncUnsyncedActiveTasks();
+                    updateBrowserPermUI();
+                    updatePushSyncUI();
+                    const hh = String(selectedHour).padStart(2, '0');
+                    const syncedNow = tasks.filter(t => !t.done && t.serverId).length;
+                    showToast('Notif HP terhubung ke server.');
+                    setPushFeedback(`Berhasil terhubung! Pengingat harian disetel pukul ${hh}:00 WIB dan ${syncedNow}/${syncRes.total} jadwal aktif sudah tersinkron.`, 'ok');
+                    triggerTestNotification();
+                } else {
+                    if (!('Notification' in window)) {
+                        throw new Error('Browser belum mendukung Web Notification.');
+                    }
+                    const p = await Notification.requestPermission();
+                    updateBrowserPermUI();
+                    if (p === 'granted') {
+                        showToast('Notifikasi browser diaktifkan.');
+                        triggerTestNotification();
+                    }
+                }
+            } catch (err) {
+                const msg = (err && err.message) ? err.message : 'Gagal mengaktifkan notifikasi HP.';
+                const tone = (err && err.code === 'IOS_NEEDS_HOME_SCREEN') ? 'info' : 'error';
+                updateBrowserPermUI();
+                setPushFeedback(msg, tone);
+                showToast(msg);
+            } finally {
+                if (btn) btn.disabled = false;
+                updateBrowserPermUI();
+            }
+        }
+
+        function switchPreviewTab(tab) {
+            const push = tab === 'push';
+            document.getElementById('tabPreviewPush').className = push ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-surface text-ink shadow-tactile-sm' : 'px-2.5 py-1 rounded-md text-[11px] font-medium text-stone hover:text-ink';
+            document.getElementById('tabPreviewChat').className = !push ? 'px-2.5 py-1 rounded-md text-[11px] font-semibold bg-surface text-ink shadow-tactile-sm' : 'px-2.5 py-1 rounded-md text-[11px] font-medium text-stone hover:text-ink';
+            document.getElementById('previewPushBox').classList.toggle('hidden', !push);
+            document.getElementById('previewChatBox').classList.toggle('hidden', push);
+        }
+
+        function updatePreviewMockups() {
+            const nearest = tasks.filter(t => !t.done).sort((a, b) => new Date(a.deadline) - new Date(b.deadline))[0];
+            if (!nearest) return;
+            const cd = getCountdownInfo(nearest.deadline);
+            const prog = getSubtaskProgress(nearest);
+            document.getElementById('previewPushTitle').textContent = `${nearest.type} · ${nearest.course} (${cd.label})`;
+            document.getElementById('previewPushText').textContent = `${nearest.title} · Sub-tugas ${prog.done}/${prog.total}`;
+            document.getElementById('previewChatBody').textContent = `Pengingat Jadwal IngatKuliah\n\n${nearest.type}: ${nearest.course}\n${nearest.title}\nWaktu: ${formatDeadlineDate(nearest.deadline)}\nProgres: ${prog.done}/${prog.total} (${prog.pct}%)${nearest.linkUrl ? `\nTautan: ${nearest.linkLabel || 'Buka Portal'}` : ''}`;
+        }
+
+        // --- TOAST & UTIL ---
+        function showToast(msg) {
+            const c = document.getElementById('toastContainer');
+            const t = document.createElement('div');
+            t.className = 'pointer-events-auto bg-ink text-paper text-xs font-medium px-4 py-2.5 rounded-lg shadow-os-notif border border-white/10';
+            t.textContent = msg;
+            c.appendChild(t);
+            setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity 0.25s'; setTimeout(() => t.remove(), 250); }, 2800);
+        }
+
+        function escapeHTML(str) {
+            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        }
+
+        ['taskModal', 'pomodoroModal', 'streakModal', 'settingsModal'].forEach(id => {
+            document.getElementById(id).addEventListener('click', e => {
+                if (e.target.id === id) {
+                    e.target.classList.add('hidden');
+                    e.target.classList.remove('flex');
+                }
+            });
+        });
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('btnInstallPwa');
+            if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('btnInstallPwa');
+            if (installBtn) installBtn.classList.add('hidden');
+            updateIosGuideUI();
+            updateBrowserPermUI();
+            showToast('IngatKuliah berhasil dipasang ke layar utama.');
+        });
+
+        window.onload = function() {
+            loadData();
+            updateHeaderDate();
+            updateBrowserPermUI();
+            updateIosGuideUI();
+            updatePushSyncUI();
+            renderAll();
+            if (window.IngatKuliahPush && window.IngatKuliahPush.registerServiceWorkerSilently) {
+                window.IngatKuliahPush.registerServiceWorkerSilently();
+            }
+            setInterval(() => { renderStatsAndSidebar(); renderTasks(); }, 60000);
+        };
+    </script>
+</body>
+</html>
